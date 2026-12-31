@@ -24,3 +24,14 @@ mirrors/
 # OS
 .DS_Store
 Thumbs.db
+
+# Cowork / Claude Code workspace (worktrees, session metadata)
+.claude/
+
+# Pytest cache (was committed accidentally pre-2026-05-25; untrack via git rm --cached)
+pytest-cache-files-*/
+
+# Local environment overrides
+.env
+.env.local
+config.yaml

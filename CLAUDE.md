@@ -8,7 +8,7 @@ Self-hosted RAG (retrieval-augmented generation) single-host Python 3.12 app: SQ
 
 As of `v0.2.0`, shipped: **Phase 1** local-files ingestion/query, **Phase 2** cloud connectors (Google Drive, OneDrive, Gmail, Outlook via Composio), and an **MCP server** exposing the pipeline. `CHANGELOG.md` is the source of truth for what's released.
 
-Plan progression lives in `docs/superpowers/plans/` (MVP + cloud-connectors plans); design spec in `docs/superpowers/specs/`. Long-running session state is in `.agent/`. When adding a new connector, follow the cloud-connectors plan and the Connector contract below.
+Plan progression lives in `docs/superpowers/plans/` (MVP + cloud-connectors plans, including `2026-05-25-phase-2-cloud-connectors-plan.md` and the companion `-dispatch-package.md`); design spec in `docs/superpowers/specs/`. Long-running session state is in `.agent/`. When adding a new connector, follow the cloud-connectors plan and the Connector contract below.
 
 ## Common commands
 
@@ -21,11 +21,13 @@ rag query "your question"           # default backend = claude CLI
 rag query "private: your question"  # routes to local Ollama instead
 rag status                          # last-run summary + DLQ count
 rag dlq list                        # inspect dead-letter entries
+rag dlq replay                      # re-attempt failed docs from the DLQ
 
 # Tests
-pytest                              # unit tests only (default)
+pytest                              # unit tests only (integration self-skips)
 pytest tests/unit/test_chunker.py::test_name   # single test
-pytest -m integration               # E2E (requires Ollama + claude CLI running)
+RAG_INTEGRATION=1 pytest -m integration        # E2E (needs Ollama + claude CLI; env gate required)
+                                    # PowerShell: $env:RAG_INTEGRATION=1; pytest -m integration
 pytest --cov                        # with coverage (branch, source=src/rag)
 
 # Lint / format
@@ -46,7 +48,9 @@ an elevated `takeown /f .pytest-tmp /r` (non-elevated `icacls`/`rmdir` return Ac
 
 The pipeline is a linear data flow assembled in `src/rag/serve/cli.py::_build` and orchestrated by `SyncOrchestrator` / `QueryEngine`. Components communicate only through the dataclasses in `src/rag/types.py` (`ChangeEvent`, `RawDoc`, `ParsedDoc`, `Chunk`, `Citation`, `Answer`) — keep new components on that contract.
 
-**Sync path** (`sync.py`): for each configured `Connector`, walk `list_changes(account, since)` → fetch `RawDoc` → `parser.parse` (PDF via PyMuPDF/pdfplumber, OCR fallback via pdf2image+pytesseract when text density is low; DOCX via python-docx; TXT direct) → `chunker.chunk_document` (sentence splitter w/ fallback size+overlap) → `OllamaEmbedder` (batched HTTP to `/api/embeddings`) → `VectorIndex` (TurboVec wrapper persisted to `<bundle_dir>/index.tq`) → `MetadataStore` (SQLite via `sqlite-utils`). Per-source and per-doc failures are isolated and written to the JSONL `DeadLetterQueue`; deletes propagate via `index.delete_by_doc_id`.
+For a deeper map: `docs/ARCHITECTURE.md` (components, data contracts, extension points) and `docs/CODEMAPS/rag.md` (file-by-file navigation aid).
+
+**Sync path** (`sync.py`): for each configured `Connector`, walk `list_changes(account, since)` → fetch `RawDoc` → `parser.parse` (PDF via PyMuPDF/pdfplumber, OCR fallback via pdf2image+pytesseract when text density is low; DOCX via python-docx; TXT direct) → `chunker.chunk_document` (sentence splitter w/ fallback size+overlap) → `OllamaEmbedder` (batched HTTP to `/api/embeddings`) → `VectorIndex` (TurboVec wrapper persisted to `<bundle_dir>/index.tq`) → `MetadataStore` (SQLite via `sqlite-utils`). Per-source and per-doc failures are isolated and written to the JSONL `DeadLetterQueue`; deletes propagate via `index.delete_by_doc_id`. The `bundle_dir` from config is the single artifact root: `index.tq` (vectors), `metadata.db` (SQLite), and `dlq.jsonl` co-locate there — back it up as one unit.
 
 **Query path** (`query.py`): `route_query` strips the `private:` prefix (configurable) and decides backend → `OllamaEmbedder.embed_one` → `VectorIndex.search(top_k)` → `MetadataStore` hydrates chunks back to text + `source_url` + page range → `LLMBackend.generate` (`ClaudeCLIBackend` shells out to `claude --print`; `OllamaBackend` POSTs `/api/chat`) → returns `Answer` with `Citation` list and `private` flag.
 
@@ -56,13 +60,16 @@ The pipeline is a linear data flow assembled in `src/rag/serve/cli.py::_build` a
 
 **Embedding dim is hard-coded** in `cli.py` as `_INDEX_DIM = 384` (matches `bge-small-en-v1.5`). Changing the embedding model requires updating this constant and rebuilding the index.
 
+**Index persistence is caller-owned.** `SyncOrchestrator.run()` does not save the vector index — the entry point must call `index.save()` after a successful run (see `cli.py:60`). Forgetting this silently drops the embeddings from the run.
+
 ## Conventions specific to this repo
 
 - Python 3.12, `from __future__ import annotations` at top of every module; type hints throughout.
 - All filesystem paths in config and storage are absolute Windows paths in the example (`C:\Users\...`). The code uses `pathlib.Path` and is OS-neutral; tests must use `tmp_path`.
 - Ruff: line length 100, rules `E F I B UP RUF`, `E501` ignored; `B011` allowed in tests.
-- Tests in `tests/unit/` are the contract; `tests/integration/test_e2e.py` is gated by `-m integration` and requires real Ollama + `claude` CLI. Fixtures (sample PDFs/DOCX) live in `tests/fixtures/`.
+- Tests in `tests/unit/` are the contract; `tests/integration/test_e2e.py` is gated by `-m integration` and requires real Ollama + `claude` CLI. Fixtures (sample PDFs/DOCX) live in `tests/fixtures/`. Unit tests mock Ollama/Claude HTTP traffic with `respx` — follow that pattern when adding tests for new embedder/LLM backends.
 - Session state for long-running agentic work is tracked in `.agent/` (`progress.md`, `tasks.json`, `state.json`) per the user's global checkpoint protocol — update these when checkpointing, do not delete.
+- `scripts/` holds PowerShell helpers: `audit-env.ps1` writes a structured environment report (Ollama service/models, GPU, Tesseract, Poppler, `claude` CLI, `uv`, Python, ports) to `.agent/env-audit.txt` so a sandboxed agent can read it back; `setup-worktrees.ps1` forks the four parallel-connector worktrees required by the Phase 2 plan (refuses to run unless `main` is clean and Phase 2a has landed); `cleanup-crlf-and-cache.ps1` is a one-shot remediation that scrubbed a CRLF/cache mess and pinned `core.autocrlf=input` — do not re-run unless you have the same symptom.
 
 **MCP server** (`src/rag/serve/mcp_server.py`): exposes the pipeline as MCP tools
 (`rag_query`, `rag_sync`, `rag_status`, `rag_dlq_list`) via `FastMCP` over stdio. Tool

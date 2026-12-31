@@ -1,21 +1,39 @@
 {
-  "plan": "Plan 1 — RAG MVP",
-  "started_at": "2026-05-23",
+  "plan": "Plan 2 — Phase 2 Cloud Connectors",
+  "started_at": "2026-05-25",
+  "previous_plan": {
+    "plan": "Plan 1 — RAG MVP",
+    "started_at": "2026-05-23",
+    "completed_at": "2026-05-24",
+    "status": "shipped",
+    "features": [
+      {"id": 1,  "title": "Project scaffold",            "status": "completed", "passes": true, "priority": 1,  "dependencies": []},
+      {"id": 2,  "title": "Config loader",               "status": "completed", "passes": true, "priority": 2,  "dependencies": [1]},
+      {"id": 3,  "title": "Metadata store",              "status": "completed", "passes": true, "priority": 3,  "dependencies": [1]},
+      {"id": 4,  "title": "DLQ",                         "status": "completed", "passes": true, "priority": 4,  "dependencies": [1]},
+      {"id": 5,  "title": "Parser",                      "status": "completed", "passes": true, "priority": 5,  "dependencies": [1]},
+      {"id": 6,  "title": "Chunker",                     "status": "completed", "passes": true, "priority": 6,  "dependencies": [5]},
+      {"id": 7,  "title": "Embedder",                    "status": "completed", "passes": true, "priority": 7,  "dependencies": [1]},
+      {"id": 8,  "title": "Index wrapper",               "status": "completed", "passes": true, "priority": 8,  "dependencies": [1]},
+      {"id": 9,  "title": "Connector protocol",          "status": "completed", "passes": true, "priority": 9,  "dependencies": [3]},
+      {"id": 10, "title": "Localfs connector",           "status": "completed", "passes": true, "priority": 10, "dependencies": [9]},
+      {"id": 11, "title": "Sync orchestrator",           "status": "completed", "passes": true, "priority": 11, "dependencies": [2,3,4,5,6,7,8,10]},
+      {"id": 12, "title": "LLM backends",                "status": "completed", "passes": true, "priority": 12, "dependencies": [1]},
+      {"id": 13, "title": "Query module",                "status": "completed", "passes": true, "priority": 13, "dependencies": [3,7,8,12]},
+      {"id": 14, "title": "CLI",                         "status": "completed", "passes": true, "priority": 14, "dependencies": [11,13]},
+      {"id": 15, "title": "End-to-end integration test", "status": "completed", "passes": true, "priority": 15, "dependencies": [14]}
+    ]
+  },
   "features": [
-    {"id": 1, "title": "Project scaffold", "status": "in_progress", "passes": false, "priority": 1, "dependencies": []},
-    {"id": 2, "title": "Config loader", "status": "pending", "passes": false, "priority": 2, "dependencies": [1]},
-    {"id": 3, "title": "Metadata store", "status": "pending", "passes": false, "priority": 3, "dependencies": [1]},
-    {"id": 4, "title": "DLQ", "status": "pending", "passes": false, "priority": 4, "dependencies": [1]},
-    {"id": 5, "title": "Parser", "status": "pending", "passes": false, "priority": 5, "dependencies": [1]},
-    {"id": 6, "title": "Chunker", "status": "pending", "passes": false, "priority": 6, "dependencies": [5]},
-    {"id": 7, "title": "Embedder", "status": "pending", "passes": false, "priority": 7, "dependencies": [1]},
-    {"id": 8, "title": "Index wrapper", "status": "pending", "passes": false, "priority": 8, "dependencies": [1]},
-    {"id": 9, "title": "Connector protocol", "status": "pending", "passes": false, "priority": 9, "dependencies": [3]},
-    {"id": 10, "title": "Localfs connector", "status": "pending", "passes": false, "priority": 10, "dependencies": [9]},
-    {"id": 11, "title": "Sync orchestrator", "status": "pending", "passes": false, "priority": 11, "dependencies": [2,3,4,5,6,7,8,10]},
-    {"id": 12, "title": "LLM backends", "status": "pending", "passes": false, "priority": 12, "dependencies": [1]},
-    {"id": 13, "title": "Query module", "status": "pending", "passes": false, "priority": 13, "dependencies": [3,7,8,12]},
-    {"id": 14, "title": "CLI", "status": "pending", "passes": false, "priority": 14, "dependencies": [11,13]},
-    {"id": 15, "title": "End-to-end integration test", "status": "pending", "passes": false, "priority": 15, "dependencies": [14]}
+    {"id": "2a-0", "title": "Cleanup: CRLF normalization + ignore .claude/ + untrack pytest cache", "status": "pending", "passes": false, "priority": 0, "dependencies": [], "branch": "main", "notes": "User runs scripts/cleanup-crlf-and-cache.ps1 + scripts/audit-env.ps1; required before any worktree forks."},
+    {"id": "2a-1", "title": "Watermark CRUD on MetadataStore",                                       "status": "pending", "passes": false, "priority": 1, "dependencies": ["2a-0"], "branch": "main"},
+    {"id": "2a-2", "title": "Shared ComposioClient wrapper",                                         "status": "pending", "passes": false, "priority": 2, "dependencies": ["2a-0"], "branch": "main"},
+    {"id": "2b-3", "title": "Google Drive connector",                                                "status": "pending", "passes": false, "priority": 3, "dependencies": ["2a-1","2a-2"], "branch": "feat/connector-gdrive",   "worktree": "trees/connector-gdrive"},
+    {"id": "2b-4", "title": "OneDrive connector",                                                    "status": "pending", "passes": false, "priority": 3, "dependencies": ["2a-1","2a-2"], "branch": "feat/connector-onedrive", "worktree": "trees/connector-onedrive"},
+    {"id": "2b-5", "title": "Gmail connector",                                                       "status": "pending", "passes": false, "priority": 3, "dependencies": ["2a-1","2a-2"], "branch": "feat/connector-gmail",    "worktree": "trees/connector-gmail"},
+    {"id": "2b-6", "title": "Outlook connector",                                                     "status": "pending", "passes": false, "priority": 3, "dependencies": ["2a-1","2a-2"], "branch": "feat/connector-outlook",  "worktree": "trees/connector-outlook"},
+    {"id": "2c-7", "title": "CLI wiring + multi-source config example",                              "status": "pending", "passes": false, "priority": 7, "dependencies": ["2b-3","2b-4","2b-5","2b-6"], "branch": "main"},
+    {"id": "2c-8", "title": "Integration E2E (gated -m integration)",                                "status": "pending", "passes": false, "priority": 8, "dependencies": ["2c-7"], "branch": "main"},
+    {"id": "2c-9", "title": "Documentation refresh (README, ARCHITECTURE, CODEMAPS, SETUP)",         "status": "pending", "passes": false, "priority": 9, "dependencies": ["2c-7"], "branch": "main"}
   ]
 }
